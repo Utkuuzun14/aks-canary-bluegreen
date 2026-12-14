@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: demo-bluegreen
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: aks-canary-bluegreen
+      strategy: bluegreen
+resources:
+  - rollout.yaml
+  - services.yaml
+  - traefik.yaml
+  - analysis.yaml
+# CI her başarılı derlemede newTag'i günceller (canary ile aynı imaj).
+images:
+  - name: demo-api
+    newName: __ACR_LOGIN_SERVER__/demo-api
+    newTag: "latest"

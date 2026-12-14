@@ -1,0 +1,85 @@
+# 1) smoke-test (terfi ÖNCESİ): Önizleme servisine küme içinden 100 istek atan bir Job.
+#    Hata oranı %5'i veya p95 gecikme 0.5 sn'yi aşarsa yeni sürüm hiç trafik almadan reddedilir.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: smoke-test
+spec:
+  metrics:
+    - name: smoke-test
+      provider:
+        job:
+          spec:
+            backoffLimit: 0
+            activeDeadlineSeconds: 120
+            template:
+              spec:
+                restartPolicy: Never
+                securityContext:
+                  runAsNonRoot: true
+                  runAsUser: 10001
+                  seccompProfile:
+                    type: RuntimeDefault
+                containers:
+                  - name: smoke
+                    image: python:3.13-slim
+                    env:
+                      - name: TARGET
+                        value: http://demo-api-preview.demo-bluegreen.svc.cluster.local/bluegreen/api/products
+                    command: ["python", "-c"]
+                    args:
+                      - |
+                        import os, sys, time, urllib.request
+                        url, n, fails, lat = os.environ["TARGET"], 100, 0, []
+                        for _ in range(n):
+                            t = time.perf_counter()
+                            try:
+                                with urllib.request.urlopen(url, timeout=3) as r:
+                                    ok = r.status == 200
+                            except Exception:
+                                ok = False
+                            lat.append(time.perf_counter() - t)
+                            fails += not ok
+                            time.sleep(0.05)
+                        p95 = sorted(lat)[int(n * 0.95) - 1]
+                        print(f"istek={n} hata={fails} p95={p95:.3f}s")
+                        sys.exit(0 if fails <= n * 0.05 and p95 <= 0.5 else 1)
+                    resources:
+                      requests:
+                        cpu: 20m
+                        memory: 32Mi
+                      limits:
+                        memory: 64Mi
+                    securityContext:
+                      allowPrivilegeEscalation: false
+                      readOnlyRootFilesystem: true
+                      capabilities:
+                        drop: ["ALL"]
+---
+# 2) bluegreen-health (terfi SONRASI): Gerçek kullanıcı trafiği yeni sürüme geçtikten sonra
+#    2 dakika boyunca Prometheus'tan hata oranı izlenir. Eşik aşılırsa aktif servis eski
+#    sürüme geri çevrilir (eski pod'lar scaleDownDelaySeconds boyunca hazır bekler).
+#    Terfiden sonra kullanıcı trafiğinin tamamı yeni sürüme gittiği (eski pod'lar istek
+#    almadığı) için ad alanındaki toplam hata oranı = yeni sürümün hata oranıdır.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: bluegreen-health
+spec:
+  metrics:
+    - name: error-rate
+      initialDelay: 20s
+      interval: 30s
+      count: 4
+      failureLimit: 1
+      successCondition: len(result) == 0 || isNaN(result[0]) || result[0] <= 0.05
+      provider:
+        prometheus:
+          address: http://prometheus-server.monitoring.svc.cluster.local
+          query: |
+            (
+              sum(rate(http_requests_total{namespace="demo-bluegreen",status=~"5.."}[1m]))
+              or vector(0)
+            )
+            /
+            sum(rate(http_requests_total{namespace="demo-bluegreen"}[1m]))

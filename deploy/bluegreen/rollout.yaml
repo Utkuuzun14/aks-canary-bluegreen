@@ -1,0 +1,89 @@
+# BLUE-GREEN stratejisi: yeni sürüm (green) eski sürümün (blue) yanında TAM kapasiteyle
+# ayağa kalkar ama kullanıcı trafiği almaz. Önizleme servisi üzerinden duman testi
+# (prePromotionAnalysis) geçerse aktif servis tek seferde yeni sürüme çevrilir.
+# Geçişten sonra da kısa bir süre izlenir (postPromotionAnalysis); sorun çıkarsa
+# aktif servis eski sürüme geri çevrilir. Eski sürüm scaleDownDelaySeconds boyunca
+# hazır bekletildiği için geri dönüş anlıktır.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: demo-api
+spec:
+  replicas: 4
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: demo-api
+  template:
+    metadata:
+      labels:
+        app: demo-api
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+    spec:
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: demo-api
+          image: demo-api # gerçek adres ve etiket kustomization.yaml'daki images ile gelir
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: BASE_PATH
+              value: /bluegreen
+            - name: ERROR_RATE
+              value: "0" # hatalı sürüm demosu: "0.3" (isteklerin %30'u 500 döner)
+            - name: EXTRA_LATENCY_MS
+              value: "0" # yavaş sürüm demosu: "800"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          lifecycle:
+            # Pod kapanırken önce endpoint listesinden çıkması için kısa bekleme:
+            # Traefik yeni istek göndermeyi bırakır, açık istekler tamamlanır (kayıpsız geçiş).
+            preStop:
+              exec:
+                command: ["sleep", "10"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+  strategy:
+    blueGreen:
+      activeService: demo-api-active
+      previewService: demo-api-preview
+      autoPromotionEnabled: true
+      prePromotionAnalysis:
+        templates:
+          - templateName: smoke-test
+      postPromotionAnalysis:
+        templates:
+          - templateName: bluegreen-health
+      scaleDownDelaySeconds: 180 # terfi sonrası analizin (~140 sn) bitmesini bekler
+      abortScaleDownDelaySeconds: 30

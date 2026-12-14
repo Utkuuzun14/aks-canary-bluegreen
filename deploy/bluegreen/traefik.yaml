@@ -1,0 +1,15 @@
+# /bluegreen isteklerini her zaman AKTİF servise gönderir. Hangi sürümün aktif olduğuna
+# Argo Rollouts servis seçicisini değiştirerek karar verir; burada değişen bir şey yoktur.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: demo-api
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: PathPrefix(`/bluegreen`)
+      services:
+        - name: demo-api-active
+          port: 80
