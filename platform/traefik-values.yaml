@@ -1,0 +1,26 @@
+# Traefik v3 (Helm chart 42.4.1). Kümenin tek giriş noktası.
+# service.spec.type=LoadBalancer -> AKS otomatik olarak bir Azure Standard Load Balancer
+# ve genel IP oluşturur ("bulut yük dengeleyici").
+deployment:
+  replicas: 1 # öğrenci kotası (4 vCPU) nedeniyle tek kopya; sınırlılıklar bölümünde açıklandı
+resources:
+  requests:
+    cpu: 100m
+    memory: 96Mi
+  limits:
+    memory: 256Mi
+ports:
+  web:
+    exposedPort: 80
+  websecure:
+    expose:
+      default: false # alan adı/sertifika olmadığı için HTTPS girişi kapalı (bkz. rapor)
+providers:
+  kubernetesCRD:
+    enabled: true
+  kubernetesIngress:
+    enabled: false
+service:
+  spec:
+    type: LoadBalancer
+    externalTrafficPolicy: Local # istemci IP'si korunur, gereksiz düğüm atlaması olmaz

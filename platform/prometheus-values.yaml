@@ -1,0 +1,24 @@
+# Prometheus (prometheus-community/prometheus chart 29.47.2).
+# Sadece sunucu kuruluyor; pod'lardaki prometheus.io/scrape açıklamalarına göre
+# uygulama metriklerini 15 saniyede bir toplar. Argo Rollouts analizleri buradan okur.
+alertmanager:
+  enabled: false
+prometheus-pushgateway:
+  enabled: false
+prometheus-node-exporter:
+  enabled: false
+kube-state-metrics:
+  enabled: false
+server:
+  global:
+    scrape_interval: 15s
+    evaluation_interval: 15s
+  retention: 2d
+  persistentVolume:
+    enabled: false # deney ortamı: kalıcı disk yok (maliyet), pod yeniden başlarsa veri sıfırlanır
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 768Mi
