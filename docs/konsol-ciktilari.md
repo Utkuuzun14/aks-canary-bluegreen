@@ -1,7 +1,7 @@
 # Konsol çıktıları
 
 Bu dosya `scripts/kanit-topla.sh` ile 2026-12-14 20:51 UTC tarihinde Azure Cloud Shell'de üretildi.
-Abonelik kimliği gibi hassas olmayan özet bilgiler gösterilir.
+Renk kodları temizlenmiş, abonelik kimliği maskelenmiştir.
 
 ## Azure kaynakları
 
@@ -60,7 +60,7 @@ ca303b3
 ```
 Ad              Durum    Kapsam
 --------------  -------  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-github-actions  enabled  /subscriptions/7c6c9ba0-bb8c-484c-9cfd-b37b9bb48320/resourceGroups/rg-proje9/providers/Microsoft.ContainerRegistry/registries/proje9acr231118062/scopeMaps/github-actions-scope-map
+github-actions  enabled  /subscriptions/<abonelik-kimligi>/resourceGroups/rg-proje9/providers/Microsoft.ContainerRegistry/registries/proje9acr231118062/scopeMaps/github-actions-scope-map
 ```
 
 ### az consumption budget list --query [].{ad:name,tutar:amount,donem:timeGrain} -o table
@@ -124,12 +124,12 @@ ec09c9f9-c0bd-467c-b581-12fa2d9bdf96.smoke-test.1-xzdh4   0/1     Error       0 
 ```
 Name:            demo-api
 Namespace:       demo-canary
-Status:          [32m✔[0m Healthy
+Status:          ✔ Healthy
 Strategy:        Canary
   Step:          6/6
   SetWeight:     100
   ActualWeight:  100
-Images:          proje9acr231118062.azurecr.io/demo-api:198863b ([32mstable[0m)
+Images:          proje9acr231118062.azurecr.io/demo-api:198863b (stable)
 Replicas:
   Desired:       4
   Current:       4
@@ -138,20 +138,20 @@ Replicas:
   Available:     4
 
 NAME                                  KIND         STATUS        AGE  INFO
-⟳ demo-api                            Rollout      [32m✔[0m Healthy     24m  
+⟳ demo-api                            Rollout      ✔ Healthy     24m  
 ├──# revision:4                                                       
-│  └──⧉ [32mdemo-api-7cc7fdb868[0m           ReplicaSet   [32m✔[0m Healthy     20m  [32mstable[0m
-│     ├──□ demo-api-7cc7fdb868-4fl8l  Pod          [32m✔[0m Running     20m  ready:1/1
-│     ├──□ demo-api-7cc7fdb868-wxfh9  Pod          [32m✔[0m Running     17m  ready:1/1
-│     ├──□ demo-api-7cc7fdb868-5w5kf  Pod          [32m✔[0m Running     15m  ready:1/1
-│     └──□ demo-api-7cc7fdb868-9hnrf  Pod          [32m✔[0m Running     15m  ready:1/1
+│  └──⧉ demo-api-7cc7fdb868           ReplicaSet   ✔ Healthy     20m  stable
+│     ├──□ demo-api-7cc7fdb868-4fl8l  Pod          ✔ Running     20m  ready:1/1
+│     ├──□ demo-api-7cc7fdb868-wxfh9  Pod          ✔ Running     17m  ready:1/1
+│     ├──□ demo-api-7cc7fdb868-5w5kf  Pod          ✔ Running     15m  ready:1/1
+│     └──□ demo-api-7cc7fdb868-9hnrf  Pod          ✔ Running     15m  ready:1/1
 ├──# revision:3                                                       
-│  ├──⧉ demo-api-7ccf6654ff           ReplicaSet   [0m•[0m ScaledDown  13m  delay:passed
-│  └──α [0mdemo-api-7ccf6654ff-3[0m         AnalysisRun  [31m✖[0m Failed      13m  [32m✔[0m 2,[31m✖[0m 2
+│  ├──⧉ demo-api-7ccf6654ff           ReplicaSet   • ScaledDown  13m  delay:passed
+│  └──α demo-api-7ccf6654ff-3         AnalysisRun  ✖ Failed      13m  ✔ 2,✖ 2
 ├──# revision:2                                                       
-│  └──α [0mdemo-api-7cc7fdb868-2[0m         AnalysisRun  [32m✔[0m Successful  19m  [32m✔[0m 20
+│  └──α demo-api-7cc7fdb868-2         AnalysisRun  ✔ Successful  19m  ✔ 20
 └──# revision:1                                                       
-   └──⧉ demo-api-54c5798d6            ReplicaSet   [0m•[0m ScaledDown  24m  
+   └──⧉ demo-api-54c5798d6            ReplicaSet   • ScaledDown  24m  
 ```
 
 ### kubectl argo rollouts get rollout demo-api -n demo-bluegreen
@@ -159,9 +159,9 @@ NAME                                  KIND         STATUS        AGE  INFO
 ```
 Name:            demo-api
 Namespace:       demo-bluegreen
-Status:          [32m✔[0m Healthy
+Status:          ✔ Healthy
 Strategy:        BlueGreen
-Images:          proje9acr231118062.azurecr.io/demo-api:198863b ([32mstable[0m, [32mactive[0m)
+Images:          proje9acr231118062.azurecr.io/demo-api:198863b (stable, active)
 Replicas:
   Desired:       4
   Current:       4
@@ -170,23 +170,23 @@ Replicas:
   Available:     4
 
 NAME                                                          KIND         STATUS        AGE  INFO
-⟳ demo-api                                                    Rollout      [32m✔[0m Healthy     24m  
+⟳ demo-api                                                    Rollout      ✔ Healthy     24m  
 ├──# revision:4                                                                               
-│  └──⧉ [32m[32mdemo-api-78b89f9bb7[0m[0m                                   ReplicaSet   [32m✔[0m Healthy     20m  [32mstable[0m,[32mactive[0m
-│     ├──□ demo-api-78b89f9bb7-2r6qk                          Pod          [32m✔[0m Running     20m  ready:1/1
-│     ├──□ demo-api-78b89f9bb7-5x8sr                          Pod          [32m✔[0m Running     20m  ready:1/1
-│     ├──□ demo-api-78b89f9bb7-gqgnn                          Pod          [32m✔[0m Running     20m  ready:1/1
-│     └──□ demo-api-78b89f9bb7-w99nw                          Pod          [32m✔[0m Running     20m  ready:1/1
+│  └──⧉ demo-api-78b89f9bb7                                   ReplicaSet   ✔ Healthy     20m  stable,active
+│     ├──□ demo-api-78b89f9bb7-2r6qk                          Pod          ✔ Running     20m  ready:1/1
+│     ├──□ demo-api-78b89f9bb7-5x8sr                          Pod          ✔ Running     20m  ready:1/1
+│     ├──□ demo-api-78b89f9bb7-gqgnn                          Pod          ✔ Running     20m  ready:1/1
+│     └──□ demo-api-78b89f9bb7-w99nw                          Pod          ✔ Running     20m  ready:1/1
 ├──# revision:3                                                                               
-│  ├──⧉ demo-api-558cc44d84                                   ReplicaSet   [0m•[0m ScaledDown  10m  delay:passed
-│  └──α [0mdemo-api-558cc44d84-3-pre[0m                             AnalysisRun  [31m✖[0m Failed      10m  [31m✖[0m 1
-│     └──⊞ [0mec09c9f9-c0bd-467c-b581-12fa2d9bdf96.smoke-test.1[0m  Job          [31m✖[0m Failed      10m  
+│  ├──⧉ demo-api-558cc44d84                                   ReplicaSet   • ScaledDown  10m  delay:passed
+│  └──α demo-api-558cc44d84-3-pre                             AnalysisRun  ✖ Failed      10m  ✖ 1
+│     └──⊞ ec09c9f9-c0bd-467c-b581-12fa2d9bdf96.smoke-test.1  Job          ✖ Failed      10m  
 ├──# revision:2                                                                               
-│  ├──α [0mdemo-api-78b89f9bb7-2-pre[0m                             AnalysisRun  [32m✔[0m Successful  19m  [32m✔[0m 1
-│  │  └──⊞ [0m996164d7-a2ff-4d02-bf3d-ac90b3d9ccd7.smoke-test.1[0m  Job          [32m✔[0m Successful  19m  
-│  └──α [0mdemo-api-78b89f9bb7-2-post[0m                            AnalysisRun  [32m✔[0m Successful  19m  [32m✔[0m 4
+│  ├──α demo-api-78b89f9bb7-2-pre                             AnalysisRun  ✔ Successful  19m  ✔ 1
+│  │  └──⊞ 996164d7-a2ff-4d02-bf3d-ac90b3d9ccd7.smoke-test.1  Job          ✔ Successful  19m  
+│  └──α demo-api-78b89f9bb7-2-post                            AnalysisRun  ✔ Successful  19m  ✔ 4
 └──# revision:1                                                                               
-   └──⧉ demo-api-7d5b9dc84f                                   ReplicaSet   [0m•[0m ScaledDown  24m  
+   └──⧉ demo-api-7d5b9dc84f                                   ReplicaSet   • ScaledDown  24m  
 ```
 
 ### kubectl get analysisrun -A --sort-by=.metadata.creationTimestamp

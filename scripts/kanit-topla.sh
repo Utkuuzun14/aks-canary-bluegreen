@@ -16,7 +16,7 @@ run() {
   echo "# Konsol çıktıları"
   echo
   echo "Bu dosya \`scripts/kanit-topla.sh\` ile $(date -u '+%Y-%m-%d %H:%M UTC') tarihinde Azure Cloud Shell'de üretildi."
-  echo "Abonelik kimliği gibi hassas olmayan özet bilgiler gösterilir."
+  echo "Renk kodları temizlenmiş, abonelik kimliği maskelenmiştir."
 } > "$OUT"
 
 echo -e "\n## Azure kaynakları" >> "$OUT"
@@ -40,4 +40,6 @@ run kubectl argo rollouts get rollout demo-api -n demo-bluegreen
 run kubectl get analysisrun -A --sort-by=.metadata.creationTimestamp
 run kubectl get ns demo-canary demo-bluegreen --show-labels
 
+# Renk kodlarını temizle, abonelik kimliğini maskele.
+sed -i -E 's/\x1b\[[0-9;]*m//g; s#/subscriptions/[0-9a-f-]+#/subscriptions/<abonelik-kimligi>#g' "$OUT"
 echo "Yazıldı: $OUT"
