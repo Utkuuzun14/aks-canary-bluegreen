@@ -64,13 +64,19 @@ def analyze(rows: list[dict], pods: list[dict] | None) -> tuple[dict, dict]:
     for r in rows:
         r["sec"] = int(r["ts"] - t0)
 
+    # Sürümler pod'un ReplicaSet hash'ine göre ayrılır (demo-api-<hash>-<id>). Yalnızca ayar
+    # değişen (imajı aynı) bir sürüm de böylece ayrı sayılır. Pod adı yoksa sürüm başlığı kullanılır.
+    for r in rows:
+        r["rev"] = r["pod"].rsplit("-", 2)[-2] if r.get("pod", "").count("-") >= 2 else r["version"]
+    labels = {r["rev"]: f'{r["version"]}/{r["rev"]}' for r in rows if r["rev"]}
+
     # Eski sürüm = ilk 30 saniyede en çok yanıt veren sürüm.
-    early = Counter(r["version"] for r in rows if r["version"] and r["sec"] < 30)
+    early = Counter(r["rev"] for r in rows if r["rev"] and r["sec"] < 30)
     if not early:
-        early = Counter(r["version"] for r in rows if r["version"])
+        early = Counter(r["rev"] for r in rows if r["rev"])
     old = early.most_common(1)[0][0] if early else ""
-    new_rows = [r for r in rows if r["version"] and r["version"] != old]
-    new_versions = sorted({r["version"] for r in new_rows})
+    new_rows = [r for r in rows if r["rev"] and r["rev"] != old]
+    new_versions = sorted({labels[r["rev"]] for r in new_rows})
 
     per_sec: dict[int, dict] = defaultdict(lambda: {"n": 0, "fail": 0, "new": 0, "versioned": 0, "lat": []})
     for r in rows:
@@ -78,9 +84,9 @@ def analyze(rows: list[dict], pods: list[dict] | None) -> tuple[dict, dict]:
         b["n"] += 1
         b["fail"] += r["failed"]
         b["lat"].append(r["latency_ms"])
-        if r["version"]:
+        if r["rev"]:
             b["versioned"] += 1
-            b["new"] += r["version"] != old
+            b["new"] += r["rev"] != old
     secs = sorted(per_sec)
     share = {s: (100 * per_sec[s]["new"] / per_sec[s]["versioned"]) if per_sec[s]["versioned"] else None for s in secs}
 
@@ -115,7 +121,7 @@ def analyze(rows: list[dict], pods: list[dict] | None) -> tuple[dict, dict]:
         "basarisiz_oran_yuzde": round(100 * len(failed) / len(rows), 3),
         "baglanti_veya_zaman_asimi": sum(1 for r in failed if r["status"] == 0),
         "http_5xx": sum(1 for r in failed if r["status"] >= 500),
-        "eski_surum": old,
+        "eski_surum": labels.get(old, old),
         "yeni_surum": ",".join(new_versions) or "-",
         "yeni_surume_giden_istek": len(new_rows),
         "yeni_surumde_hata": sum(1 for r in new_rows if r["failed"]),
