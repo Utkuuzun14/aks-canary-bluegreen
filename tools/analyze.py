@@ -21,6 +21,7 @@ import csv
 import json
 import statistics
 from collections import Counter, defaultdict
+from itertools import pairwise
 from pathlib import Path
 
 import matplotlib
@@ -68,7 +69,7 @@ def analyze(rows: list[dict], pods: list[dict] | None) -> tuple[dict, dict]:
     # değişen (imajı aynı) bir sürüm de böylece ayrı sayılır. Pod adı yoksa sürüm başlığı kullanılır.
     for r in rows:
         r["rev"] = r["pod"].rsplit("-", 2)[-2] if r.get("pod", "").count("-") >= 2 else r["version"]
-    labels = {r["rev"]: f'{r["version"]}/{r["rev"]}' for r in rows if r["rev"]}
+    labels = {r["rev"]: f"{r['version']}/{r['rev']}" for r in rows if r["rev"]}
 
     # Eski sürüm = ilk 30 saniyede en çok yanıt veren sürüm.
     early = Counter(r["rev"] for r in rows if r["rev"] and r["sec"] < 30)
@@ -138,11 +139,14 @@ def analyze(rows: list[dict], pods: list[dict] | None) -> tuple[dict, dict]:
     if pods:
         base = statistics.median(p["pods"] for p in pods[:3])
         extra = 0.0
-        for a, b in zip(pods, pods[1:]):
+        for a, b in pairwise(pods):
             extra += max(0, a["pods"] - base) * (b["ts"] - a["ts"])
-        summary.update(pod_baslangic=base, pod_en_yuksek=max(p["pods"] for p in pods),
-                       ek_pod_dakika=round(extra / 60, 2),
-                       ek_cpu_istegi_mcpu_dakika=round(extra / 60 * 50, 1))  # pod başına 50m CPU isteği
+        summary.update(
+            pod_baslangic=base,
+            pod_en_yuksek=max(p["pods"] for p in pods),
+            ek_pod_dakika=round(extra / 60, 2),
+            ek_cpu_istegi_mcpu_dakika=round(extra / 60 * 50, 1),
+        )  # pod başına 50m CPU isteği
         pod_series = ([p["ts"] - t0 for p in pods], [p["pods"] for p in pods])
 
     series = {"secs": secs, "share": share, "per_sec": per_sec, "pods": pod_series}
@@ -153,8 +157,11 @@ def plot(name: str, summary: dict, series: dict, out: Path) -> None:
     secs, share, per_sec = series["secs"], series["share"], series["per_sec"]
     rows = 4 if series["pods"] else 3
     fig, axes = plt.subplots(rows, 1, figsize=(10, 2.4 * rows), sharex=True, constrained_layout=True)
-    fig.suptitle(f"{name}: {summary['sonuc']}  |  başarısız istek: {summary['basarisiz_istek']} "
-                 f"(%{summary['basarisiz_oran_yuzde']})", fontsize=11)
+    fig.suptitle(
+        f"{name}: {summary['sonuc']}  |  başarısız istek: {summary['basarisiz_istek']} "
+        f"(%{summary['basarisiz_oran_yuzde']})",
+        fontsize=11,
+    )
 
     xs = [s for s in secs if share[s] is not None]
     axes[0].fill_between(xs, [share[s] for s in xs], step="mid", alpha=0.35, color="#2a7ab9")

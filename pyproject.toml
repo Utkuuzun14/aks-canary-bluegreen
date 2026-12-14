@@ -1,0 +1,11 @@
+# Python kod kalitesi ayarları (CI'daki "kalite" hattı kullanır).
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+# E/W: stil, F: hatalar, I: import sırası, B: olası hatalar, UP: modern Python
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["app/tests", "tools/tests"]

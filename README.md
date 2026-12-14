@@ -2,12 +2,20 @@
 
 **Bulut Bilişim Dersi – Proje 9** · Utku Uzun (231118062)
 
+[![ci-cd](https://github.com/Utkuuzun14/aks-canary-bluegreen/actions/workflows/ci-cd.yaml/badge.svg)](https://github.com/Utkuuzun14/aks-canary-bluegreen/actions/workflows/ci-cd.yaml) [![kalite](https://github.com/Utkuuzun14/aks-canary-bluegreen/actions/workflows/kalite.yaml/badge.svg)](https://github.com/Utkuuzun14/aks-canary-bluegreen/actions/workflows/kalite.yaml)
+
 Bir REST API'nin yeni sürümleri, Azure Kubernetes Service (AKS) üzerinde **kesintisiz** yayına alınır. Git'e atılan tek bir commit; test, imaj derleme, GitOps senkronizasyonu ve kademeli dağıtımı başlatır. Yeni sürüm, Prometheus metrikleriyle otomatik olarak değerlendirilir; hata oranı veya gecikme eşiği aşılırsa sistem **insan müdahalesi olmadan geri döner (rollback)**. Aynı uygulama iki stratejiyle (canary ve blue-green) çalıştırılıp hız, risk ve maliyet açısından ölçülerek karşılaştırılır.
 
 | | Bağlantı |
 |---|---|
 | Demo videosu | ⏳ *video yüklendikten sonra eklenecek* |
 | Canlı adres (değerlendirme haftasında açık tutulursa) | `http://4.225.41.192/canary/` · `http://4.225.41.192/bluegreen/` |
+
+> **Sonuç özeti** (AKS üzerinde ölçüldü, 14 Aralık 2026)
+> - **Kesintisiz dağıtım:** Sağlıklı sürüm geçişlerinde iki stratejide de **0 adet 5xx**. Görülen %0,13–0,17'lik bağlantı zaman aşımı, sürüm değiştirilmeyen **taban ölçümünde de** aynı oranda var. Yani dağıtıma bağlı kayıp sıfır.
+> - **Otomatik rollback:** Kasıtlı hatalı sürümü canary analizi 60 sn içinde yakaladı (kullanıcı trafiğinin %2,4'ü etkilendi). Blue-green duman testi ise sürümü kullanıcılar hiç görmeden reddetti.
+> - **Hız / maliyet:** Blue-green geçişi **1 sn**, canary **248 sn** sürdü. Blue-green geçiş boyunca 2 kat kapasite ve canary'nin ~1,6 katı ek kaynak kullandı.
+> - **Maliyet:** ≈ 0,15 $/saat (Load Balancer hariç). En büyük sürpriz AKS'in varsayılan Premium düğüm diskleri oldu.
 
 ---
 
@@ -49,7 +57,7 @@ Klasik "eski sürümü kapat, yenisini aç" yaklaşımı hem kesinti yaratır he
 | **Argo Rollouts** | Canary / blue-green, analiz, rollback | Kubernetes `Deployment`'ın yapamadığı kademeli trafik ve metrik tabanlı otomatik karar. |
 | **Argo CD** | GitOps sürekli dağıtım | Kümenin durumu Git'te tanımlı: değişiklikler izlenebilir, geri alınabilir, elle `kubectl apply` gerekmez. |
 | **Prometheus** | Metrik toplama | Argo Rollouts analizlerinin veri kaynağı. Pod etiketleriyle sürüm bazında sorgu yapılabiliyor. |
-| **GitHub Actions** | CI: test, imaj, etiket güncelleme | Depoyla entegre ve ücretsiz. |
+| **GitHub Actions** | `ci-cd`: test, imaj, etiket güncelleme · `kalite`: ruff, testler, shellcheck, kubeconform, actionlint | Depoyla entegre ve ücretsiz. Her push'ta kod, betik ve manifest kalitesi otomatik denetlenir. |
 
 ### 2.2 Uygulama
 
@@ -279,10 +287,11 @@ deploy/bluegreen/       Blue-green Rollout, servisler, IngressRoute, duman testi
 deploy/argocd/          Argo CD Application tanımları
 platform/               Traefik ve Prometheus Helm değerleri
 scripts/                Kurulum, demo, ölçüm ve silme betikleri
-tools/                  Yük üretici, pod örnekleyici, analiz ve karşılaştırma araçları
+tools/                  Yük üretici, pod örnekleyici, analiz ve karşılaştırma araçları (+ birim testleri)
 docs/                   Mimari diyagram, ölçüm rehberi, sonuçlar, konsol çıktıları
 results/                Ham ölçüm verileri (CSV)
-.github/workflows/      CI/CD hattı
+.github/workflows/      CI/CD hattı (ci-cd.yaml) ve kalite denetimi (kalite.yaml)
+pyproject.toml          Ruff ve pytest ayarları
 ```
 
 ## Ekler

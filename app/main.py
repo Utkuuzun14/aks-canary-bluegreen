@@ -99,7 +99,7 @@ async def metrics_and_faults(request: Request, call_next):
     if not path.startswith(f"{BASE_PATH}/api/"):
         return await call_next(request)
 
-    route = path[len(BASE_PATH):]
+    route = path[len(BASE_PATH) :]
     start = time.perf_counter()
     if EXTRA_LATENCY_MS:
         await asyncio.sleep(EXTRA_LATENCY_MS / 1000)

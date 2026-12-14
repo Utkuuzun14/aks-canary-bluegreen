@@ -34,17 +34,25 @@ def kubectl_json(*args: str) -> dict:
 def sample(namespace: str) -> dict:
     pods = kubectl_json("get", "pods", "-n", namespace, "-l", "app=demo-api")["items"]
     running = [p for p in pods if p["status"].get("phase") == "Running" and not p["metadata"].get("deletionTimestamp")]
-    ready = [p for p in running if any(c["type"] == "Ready" and c["status"] == "True"
-                                       for c in p["status"].get("conditions", []))]
+    ready = [
+        p
+        for p in running
+        if any(c["type"] == "Ready" and c["status"] == "True" for c in p["status"].get("conditions", []))
+    ]
     hashes: dict[str, int] = {}
     for p in running:
         h = p["metadata"]["labels"].get("rollouts-pod-template-hash", "?")
         hashes[h] = hashes.get(h, 0) + 1
     status = kubectl_json("get", "rollout", "demo-api", "-n", namespace).get("status", {})
     weight = status.get("canary", {}).get("weights", {}).get("canary", {}).get("weight", "")
-    return {"ts": round(time.time(), 3), "pods": len(running), "ready": len(ready),
-            "phase": status.get("phase", ""), "canary_weight": weight,
-            "hashes": ";".join(f"{h}={n}" for h, n in sorted(hashes.items()))}
+    return {
+        "ts": round(time.time(), 3),
+        "pods": len(running),
+        "ready": len(ready),
+        "phase": status.get("phase", ""),
+        "canary_weight": weight,
+        "hashes": ";".join(f"{h}={n}" for h, n in sorted(hashes.items())),
+    }
 
 
 def main() -> None:
@@ -68,8 +76,11 @@ def main() -> None:
                     row = sample(args.namespace)
                     writer.writerow(row)
                     fh.flush()
-                    print(f"[{time.strftime('%H:%M:%S')}] pod={row['pods']} hazır={row['ready']} "
-                          f"durum={row['phase']} canary%={row['canary_weight']} {row['hashes']}", flush=True)
+                    print(
+                        f"[{time.strftime('%H:%M:%S')}] pod={row['pods']} hazır={row['ready']} "
+                        f"durum={row['phase']} canary%={row['canary_weight']} {row['hashes']}",
+                        flush=True,
+                    )
                 except subprocess.CalledProcessError as exc:
                     print("kubectl hatası:", exc.stderr.strip(), flush=True)
                 time.sleep(args.interval)

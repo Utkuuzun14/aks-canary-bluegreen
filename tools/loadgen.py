@@ -41,11 +41,11 @@ def send(url: str, timeout: float) -> dict:
     try:
         with urllib.request.urlopen(url, timeout=timeout) as res:
             res.read()
-            row.update(status=res.status, version=res.headers.get("X-App-Version", ""),
-                       pod=res.headers.get("X-Pod-Name", ""))
+            row.update(
+                status=res.status, version=res.headers.get("X-App-Version", ""), pod=res.headers.get("X-Pod-Name", "")
+            )
     except urllib.error.HTTPError as exc:  # 4xx/5xx: yanıt geldi ama hatalı
-        row.update(status=exc.code, version=exc.headers.get("X-App-Version", ""),
-                   pod=exc.headers.get("X-Pod-Name", ""))
+        row.update(status=exc.code, version=exc.headers.get("X-App-Version", ""), pod=exc.headers.get("X-Pod-Name", ""))
     except Exception as exc:  # bağlantı reddi, sıfırlama, zaman aşımı...
         row["error"] = type(exc).__name__
     row["latency_ms"] = round((time.perf_counter() - t0) * 1000, 1)
@@ -85,14 +85,18 @@ def main() -> None:
             fails = sum(1 for r in window if r["status"] == 0 or r["status"] >= 500)
             versions = collections.Counter(r["version"] or "-" for r in window)
             share = ", ".join(f"{v}: %{100 * c / len(window):.0f}" for v, c in versions.most_common())
-            print(f"[{time.strftime('%H:%M:%S')}] {len(window) / 5:5.1f} istek/s  hata: {fails:3d}  sürüm: {share}",
-                  flush=True)
+            print(
+                f"[{time.strftime('%H:%M:%S')}] {len(window) / 5:5.1f} istek/s  hata: {fails:3d}  sürüm: {share}",
+                flush=True,
+            )
 
     threading.Thread(target=report, daemon=True).start()
     total = int(args.rps * args.duration)
     workers = max(16, int(args.rps * args.timeout))
-    print(f"{args.url} -> {args.rps} istek/s, {args.duration:.0f} sn ({total} istek). Ctrl+C ile durdurulabilir.",
-          flush=True)
+    print(
+        f"{args.url} -> {args.rps} istek/s, {args.duration:.0f} sn ({total} istek). Ctrl+C ile durdurulabilir.",
+        flush=True,
+    )
 
     start = time.perf_counter()
     pool = ThreadPoolExecutor(max_workers=workers)
