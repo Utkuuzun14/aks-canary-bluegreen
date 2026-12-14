@@ -35,6 +35,20 @@ Argo Rollouts'un Prometheus sağlayıcısı yerleşik. Küme içinden kimlik do�
 | **GitHub Actions** | Yeni sürüm üretilemez, çalışan sistem etkilenmez. |
 | **Yeni sürüm hatalıysa** | Canary: %10 adımında analiz yakalar, trafik eski sürüme döner. Blue-green: duman testi yakalar, kullanıcılar hiç etkilenmez. |
 
+## Ölçüm soruları
+
+**Kaç istek kaybettin?**
+Sağlıklı geçişlerde hiç 5xx yok. Canary'de 24, blue-green'de 18 bağlantı zaman aşımı oldu (%0,13–0,17). Bunların dağıtımdan olmadığını şöyle gösterdim: iki ortamda aynı saniyelerde oldular, ilki yeni sürüm daha başlamamışken oldu, ve hiç sürüm değiştirmediğim 5 dakikalık **taban ölçümünde** de aynı oranda görüldüler. Yani dağıtıma bağlı kayıp sıfır.
+
+**Hatalı sürümü ne kadar sürede yakaladın?**
+Canary: hatalı sürüm 60 saniye boyunca trafiğin %10'unu aldı, analiz iki başarısız ölçümden sonra geri döndü. Kullanıcı trafiğinin %2,4'ü etkilendi. Blue-green: duman testi yeni pod'lar geldikten ~17 saniye sonra reddetti, hiçbir kullanıcı etkilenmedi.
+
+**Taban ölçümünü neden yaptın?**
+Kayıp istekleri gördüğümde bunların dağıtımdan mı ağdan mı geldiğini ayırmak için bir kontrol grubu gerekiyordu. Aynı yükü sürüm değiştirmeden uyguladım ve aynı oranda zaman aşımı gördüm.
+
+**Maliyette seni ne şaşırttı?**
+AKS'in varsayılan 128 GB Premium SSD düğüm diskleri neredeyse VM'ler kadar tutuyor (VM'lerin ~%76'sı). Daha küçük veya Standard SSD diskle ciddi tasarruf yapılabilir.
+
 ## Kavram soruları
 
 **Canary ile blue-green farkı?**

@@ -7,7 +7,7 @@ Bir REST API'nin yeni sürümleri, Azure Kubernetes Service (AKS) üzerinde **ke
 | | Bağlantı |
 |---|---|
 | Demo videosu | ⏳ *video yüklendikten sonra eklenecek* |
-| Canlı adres (isteğe bağlı) | `http://<GENEL-IP>/canary/` · `http://<GENEL-IP>/bluegreen/` |
+| Canlı adres (değerlendirme haftasında açık tutulursa) | `http://4.225.41.192/canary/` · `http://4.225.41.192/bluegreen/` |
 
 ---
 
@@ -102,7 +102,7 @@ green (yeni) tam kapasiteyle ayağa kalkar ──► prePromotionAnalysis: duman
 
 **Gereksinimler:** Azure for Students aboneliği, GitHub hesabı. Komutlar **Azure Cloud Shell**'de (Bash) çalıştırıldı: `az`, `kubectl`, `helm`, `git`, `gh` ve `python3` orada hazır kurulu.
 
-> ⚠️ Öğrenci aboneliğinde bölge başına **4 vCPU** kotası ve izin verilen bölge kısıtı var. Varsayılan ayar 2 × `Standard_B2als_v2` (toplam 4 vCPU). Bölge seçimi için: Portal > Policy > Assignments > *Allowed resource deployment regions*.
+> ⚠️ Öğrenci aboneliğinde bölge başına **4 vCPU** kotası ve izin verilen bölge kısıtı var. Bu projede `swedencentral` bölgesinde 2 × `Standard_B2als_v2` (toplam 4 vCPU) kullanıldı. İzin verilen bölgeler: `az policy assignment list --query "[].parameters.listOfAllowedLocations.value" -o tsv`
 
 ```bash
 git clone https://github.com/<kullanici>/aks-canary-bluegreen.git && cd aks-canary-bluegreen
@@ -136,65 +136,99 @@ Kullanılan sürümler `scripts/lib.sh` içinde sabitlenmiştir: Argo CD v3.6.1,
 
 ## 6. Ölçüm yöntemi
 
-Her senaryo sırasında iki araç birlikte çalıştırılır (ayrıntılar: [`docs/OLCUM.md`](docs/OLCUM.md)):
+Ölçümler 14 Aralık 2026'da, AKS kümesi üzerinde `scripts/olcum-hepsi.sh` betiğiyle insan müdahalesi olmadan alındı (ayrıntılar: [`docs/OLCUM.md`](docs/OLCUM.md)). Yük, Azure Cloud Shell'den (aynı bölge) genel IP'ye gönderildi.
 
-- `tools/loadgen.py`: Saniyede **30 istek** sabit hızda gönderir ve her isteğin zamanını, durum kodunu, gecikmesini ve yanıt veren sürümü CSV'ye yazar. Her istek yeni bir TCP bağlantısıyla gider, böylece endpoint değişiklikleri doğrudan yakalanır.
+- `tools/loadgen.py`: Her ortama saniyede **30 istek** sabit hızda gönderir. Her isteğin zamanını, durum kodunu, gecikmesini ve yanıt veren pod'u CSV'ye yazar. Her istek yeni bir TCP bağlantısıyla gider, böylece endpoint değişiklikleri doğrudan yakalanır.
 - `tools/pod_sampler.py`: 5 saniyede bir pod sayısını, rollout durumunu ve canary ağırlığını kaydeder.
-- `tools/analyze.py` / `tools/compare.py`: Grafikleri ve aşağıdaki tabloyu üretir.
+- `tools/analyze.py` / `tools/compare.py`: Grafikleri ve tabloyu üretir. Sürümler, yanıt veren pod'un **ReplicaSet hash'ine** göre ayrılır. Böylece imajı aynı olup yalnızca ayarı değişen hatalı sürüm de ayrı sayılır.
+
+**Senaryolar:** sağlıklı sürüm (`*-iyi`, iki ortam eş zamanlı), kasıtlı hatalı sürüm (`*-kotu`, `ERROR_RATE=0.3`, iki ortam eş zamanlı) ve **taban ölçümü** (`taban-*`). Taban ölçümünde 5 dakika boyunca hiçbir sürüm değişikliği yapılmadı. Bu bir kontrol grubudur: dağıtım olmadan da oluşan kayıpları gösterir.
 
 **Tanımlar:**
-- **Kaybedilen istek:** Hiç yanıt alınamayan istek (bağlantı reddi veya sıfırlama, 5 sn zaman aşımı) ya da 5xx.
+- **Başarısız istek:** Hiç yanıt alınamayan istek (bağlantı hatası veya 5 sn zaman aşımı) ya da 5xx.
 - **Geçiş süresi:** Yeni sürümün verdiği ilk yanıttan, trafiğin kalıcı olarak ≥ %99'unun yeni sürümde olduğu ana kadar geçen süre.
-- **Ek pod-dakika:** Başlangıç pod sayısının üzerinde çalışan pod'ların süreyle çarpımı. Ek kaynak, dolayısıyla maliyet göstergesi.
+- **Ek pod-dakika:** Başlangıçtaki 4 pod'un üzerinde çalışan pod'ların süreyle çarpımı. Ek kaynak, dolayısıyla maliyet göstergesi.
 
 ## 7. Sonuçlar
 
-> ⏳ **Bu bölüm AKS üzerinde yapılan ölçümlerden sonra doldurulacak.** Tablo `python tools/compare.py docs/results/*.json` çıktısıdır, grafikler `docs/results/` altındadır.
-
 ### 7.1 Karşılaştırma tablosu
 
-| Senaryo | Sonuç | Geçiş süresi (sn) | Kaybedilen/başarısız istek | Başarısız oran (%) | Yeni sürüme giden istek | Yeni sürümde hata | p95 gecikme (ms) | En yüksek pod | Ek pod-dakika |
-|---|---|---|---|---|---|---|---|---|---|
-| canary-iyi | ⏳ | | | | | | | | |
-| canary-kotu | ⏳ | | | | | | | | |
-| bluegreen-iyi | ⏳ | | | | | | | | |
-| bluegreen-kotu | ⏳ | | | | | | | | |
+Ham veriler `results/`, özetler ve grafikler `docs/results/` altındadır. Tablo `python tools/compare.py docs/results/*.json` çıktısıdır.
+
+| Senaryo | Sonuç | Toplam istek | Geçiş süresi | Başarısız istek | — bunların 5xx | — bağlantı/zaman aşımı | Yeni sürüme giden istek | Yeni sürümde hata | En yüksek pod | Ek pod-dakika |
+|---|---|---|---|---|---|---|---|---|---|---|
+| canary-iyi | tamamlandı | 14.153 | 248 sn | 24 (%0,17) | 0 | 24 | 5.180 | 0 | 8 | 12,57 |
+| bluegreen-iyi | tamamlandı | 14.274 | **1 sn** | 18 (%0,13) | 0 | 18 | 10.148 | 0 | 8 | 20,29 |
+| canary-kotu | **otomatik rollback** | 7.545 | – | 39 (%0,52) | 39 | 0 | 180 | 39 | 5 | 1,54 |
+| bluegreen-kotu | **duman testi reddetti** | 7.656 | – | **0** | 0 | 0 | **0** | 0 | 8 | 3,26 |
+| taban-canary (kontrol) | sürüm değişmedi | 9.000 | – | 4 (%0,04) | 0 | 4 | – | – | 4 | 0 |
+| taban-bluegreen (kontrol) | sürüm değişmedi | 9.000 | – | 14 (%0,16) | 0 | 14 | – | – | 4 | 0 |
+
+Tüm senaryolarda gecikme medyanı ~58 ms, p95 ~69 ms.
 
 ### 7.2 Grafikler
 
-| Canary – sağlıklı sürüm | Canary – hatalı sürüm (rollback) |
+Her grafikte yukarıdan aşağıya: yeni sürümün trafik payı, saniyedeki başarısız istek, p95 gecikme (5 sn pencere) ve çalışan pod sayısı.
+
+| Canary – sağlıklı sürüm | Blue-green – sağlıklı sürüm |
 |---|---|
-| ⏳ `docs/results/canary-iyi.png` | ⏳ `docs/results/canary-kotu.png` |
-| **Blue-green – sağlıklı sürüm** | **Blue-green – hatalı sürüm** |
-| ⏳ `docs/results/bluegreen-iyi.png` | ⏳ `docs/results/bluegreen-kotu.png` |
+| ![canary-iyi](docs/results/canary-iyi.png) | ![bluegreen-iyi](docs/results/bluegreen-iyi.png) |
+| **Canary – hatalı sürüm (rollback)** | **Blue-green – hatalı sürüm (reddedildi)** |
+| ![canary-kotu](docs/results/canary-kotu.png) | ![bluegreen-kotu](docs/results/bluegreen-kotu.png) |
 
-### 7.3 Değerlendirme: hız, risk, maliyet
+### 7.3 Bulgular
 
-Aşağıdaki karşılaştırma tasarımdan çıkan beklentilerdir. Ölçümden sonra tablodaki sayılarla doğrulanacak veya düzeltilecek.
+**1. Dağıtımın kendisi istek kaybettirmedi.** Sağlıklı sürüm geçişlerinde **hiç 5xx oluşmadı**. Ölçülen 24 ve 18 başarısız isteğin tamamı 5 saniyelik bağlantı zaman aşımı. Bunların dağıtımdan kaynaklanmadığını üç gözlem gösteriyor:
+- Zaman aşımları iki ortamda da **aynı saniyelerde** oluştu (ölçümün 65., 195., 355. ve 465. saniyeleri). İki ortamın ortak noktası istemci, Azure Load Balancer ve tek Traefik pod'u.
+- İlk küme 65. saniyede, yani yeni sürümün hiçbir pod'u henüz yokken oluştu (yeni pod'lar 120. saniyede geldi).
+- **Taban ölçümünde**, hiç sürüm değişmeden, aynı türde %0,04–0,16 oranında zaman aşımı görüldü. Bu, dağıtım sırasındaki oranla (%0,13–0,17) aynı büyüklükte.
+
+Sonuç olarak `readinessProbe` + `preStop` + graceful shutdown önlemleriyle her iki stratejide de **dağıtıma bağlı kayıp sıfır** oldu. Ölçülen kayıplar ağ yolundaki kısa kesintilerden kaynaklanıyor (bkz. 10. bölüm).
+
+**2. Hatalı sürüm insan müdahalesi olmadan yakalandı.**
+- **Canary:** Hatalı sürüm, trafiğin %10'unu 60 saniye boyunca aldı (ölçümün 49.–109. saniyeleri). Bu sürede 180 istek ona gitti, 39'u 500 döndü. Analiz iki başarısız ölçümden sonra rollout'u iptal etti (`Metric "error-rate" assessed Failed due to failed (2) > failureLimit (1)`) ve trafiğin tamamı eski sürüme döndü. **Kullanıcı trafiğinin %2,4'ü hatalı sürümü gördü, toplam isteklerin %0,52'si hata aldı.**
+- **Blue-green:** Yeni pod'lar önizleme servisinde ayağa kalktı. Duman testi 100 istekte 25 hata buldu (`istek=100 hata=25`) ve terfi öncesi analiz başarısız oldu. Yeni pod'ların gelişinden reddedilmeye kadar ~17 saniye geçti. **Hiçbir kullanıcı isteği hatalı sürüme gitmedi.**
+
+**3. Hız:** Blue-green'de trafik tek seferde, **1 saniye** içinde yeni sürüme geçti. Canary'de geçiş tasarım gereği **248 saniye** sürdü (%10 ve %50 adımlarında 2'şer dakika bekleme).
+
+**4. Kaynak / maliyet:** Blue-green geçiş boyunca pod sayısını 4'ten 8'e çıkardı ve eski sürümü terfi sonrası analiz ve `scaleDownDelaySeconds` süresince tuttu: **20,29 ek pod-dakika**. Canary kademeli arttı (5 → 6 → 8): **12,57 ek pod-dakika**. Bu yapılandırmada blue-green, canary'nin yaklaşık **1,6 katı** ek kaynak kullandı.
+
+### 7.4 Değerlendirme: hız, risk, maliyet
 
 | Ölçüt | Canary | Blue-green |
 |---|---|---|
-| **Hız** | Yavaş, tasarım gereği. Bekleme adımlarının toplamı ~5 dk + analiz süresi. | Hızlı. Yeni pod'lar hazır olup duman testi geçince tek seferde geçiş. |
-| **Risk (hatalı sürüm)** | Hata, trafiğin yalnızca %10'u yeni sürümdeyken yakalanır. Etkilenen kullanıcı oranı küçük ama sıfır değil. | Duman testinin yakaladığı hatalarda kullanıcıya **sıfır** etki. Yalnızca gerçek yükte ortaya çıkan hatalar geçişten sonra fark edilir ve o anda **tüm** kullanıcılar etkilenir. |
-| **Maliyet (ek kaynak)** | Adım adım artar: %10'da +1 pod, %50'de +2, %100 adımında kısa süre +4. | Geçiş boyunca kapasite **iki katı** (+4 pod), duman testi ve izleme süresince. |
-| **Geri dönüş** | Anlık (stable hiç kapanmaz). | Anlık (blue `scaleDownDelaySeconds` boyunca hazır). |
-| **Ne zaman seçilmeli?** | Gerçek kullanıcı trafiğinde yavaş yavaş güven kazanmak istendiğinde, ek kapasite pahalıysa. | Hızlı ve atomik geçiş gerektiğinde, sürümler karışık çalışamıyorsa (ör. şema değişikliği), iki katı kapasite karşılanabiliyorsa. |
+| **Hız** | 248 sn (adımlar ve beklemeler gereği) | **1 sn** (tek seferde geçiş) |
+| **Risk (hatalı sürüm)** | Trafiğin %2,4'ü hatalı sürüme gitti, isteklerin %0,52'si hata aldı. Hata **gerçek trafikle** yakalandı. | **0 kullanıcı etkilendi**, duman testi yakaladı. Ancak yalnızca duman testinin görebildiği hataları yakalar. Gerçek yükte ortaya çıkan bir hata terfiden sonra **tüm** kullanıcıları etkiler (terfi sonrası analiz bunu 2 dk izler). |
+| **Ek kaynak** | 12,57 pod-dakika, en fazla +4 pod | 20,29 pod-dakika, geçiş süresince **2 kat** kapasite |
+| **Geri dönüş** | Anlık (stable hiç kapanmaz) | Anlık (eski sürüm 180 sn hazır bekler) |
+| **Kesinti (dağıtıma bağlı kayıp)** | 0 | 0 |
+
+**Hangisini ne zaman seçerdim?** Hata türü önceden test edilebiliyorsa ve hızlı, atomik geçiş gerekiyorsa (ör. API sözleşmesi değişikliği, karışık sürüm çalıştırılamayan durumlar) **blue-green**. Hatalar yalnızca gerçek kullanıcı davranışında ortaya çıkıyorsa veya iki kat kapasite pahalıysa **canary**. İkisi birleştirilebilir de: canary adımlarına bir duman testi eklemek, blue-green'in "sıfır etki" avantajını canary'nin gerçek trafikle doğrulamasına ekler.
 
 ## 8. Maliyet analizi
 
-| Kaynak | Fiyatlandırma | Not |
-|---|---|---|
-| AKS kontrol katmanı (Free tier) | Ücretsiz | SLA yok, öğrenci projesi için yeterli. |
-| 2 × `Standard_B2als_v2` düğüm | Saatlik (VM + işletim diski) | Toplam maliyetin en büyük kalemi. |
-| Standard Load Balancer + genel IP | Saatlik + kural/veri | Traefik servisiyle otomatik oluşur. |
-| Azure Container Registry (Basic) | Günlük sabit ücret | |
-| GitHub Actions | Ücretsiz (genel depo) | |
+### 8.1 Kaynaklar ve birim fiyatlar
 
-⏳ **Gerçek harcama:** Azure Portal > Cost Management > Cost analysis ekran görüntüsü ve servis bazlı toplam (Ek B).
+Fiyatlar Azure Retail Prices API'sinden (`prices.azure.com`) İsveç Orta bölgesi için 14 Aralık 2026'da alındı (USD, kullandıkça öde).
 
-**Maliyet önlemleri:** Aylık bütçe ve e-posta uyarısı (%50 / %80 gerçekleşen, %100 tahmini; `01-azure-altyapi.sh`). Düğüm sayısı sabit (otomatik ölçekleme yok). Prometheus'ta kalıcı disk yok. Kullanılmadığında `az aks stop`. Proje bitince `./scripts/99-sil.sh` ile tüm kaynaklar silinir.
+| Kaynak | Adet | Birim fiyat | Saatlik |
+|---|---|---|---|
+| AKS kontrol katmanı (Free tier) | 1 | ücretsiz | 0,000 $ |
+| VM `Standard_B2als_v2` (Linux) | 2 | 0,0389 $/saat | 0,078 $ |
+| Düğüm işletim diski Premium SSD P10 (128 GB) | 2 | 21,68 $/ay | 0,059 $ |
+| Standart genel IP (Traefik + küme çıkışı) | 2 | 0,005 $/saat | 0,010 $ |
+| Azure Container Registry Basic | 1 | 0,1666 $/gün | 0,007 $ |
+| Standard Load Balancer | 1 | kural/veri bazlı | Cost Management'ta |
+| GitHub Actions (genel depo) | – | ücretsiz | 0,000 $ |
+| **Toplam (Load Balancer hariç)** | | | **≈ 0,154 $/saat ≈ 3,7 $/gün** |
 
-**Strateji maliyetine etkisi:** Bu kümede düğüm sayısı sabit olduğu için blue-green'in ek pod'ları faturayı doğrudan artırmıyor, mevcut boş kapasiteyi kullanıyor. Otomatik ölçeklenen gerçek bir ortamda ise "ek pod-dakika" değeri, ek düğüm saatine dönüşür.
+⏳ **Gerçekleşen harcama:** Azure Portal > Cost Management > Cost analysis ekran görüntüsü (Ek B). Azure maliyet verisi 24 saate kadar gecikmeli işlendiği için teslimden önce eklenecek.
+
+### 8.2 Değerlendirme
+
+- **Disk maliyeti beklenmedik derecede yüksek.** AKS varsayılan olarak her düğüme 128 GB Premium SSD veriyor. Bu, VM ücretinin yaklaşık %76'sı kadar tutuyor. Bir sonraki kurulumda `--node-osdisk-size 32 --node-osdisk-type Managed` veya Standard SSD ile bu kalem büyük ölçüde düşürülebilir.
+- **Stratejinin maliyete etkisi:** Bu kümede düğüm sayısı sabit, bu yüzden blue-green'in ek pod'ları faturayı doğrudan artırmadı, boş kapasiteyi kullandı. Otomatik ölçeklenen bir kümede ise ek pod-dakika, ek düğüm saatine dönüşür. Ölçülen değerlerle blue-green her sürümde canary'nin ~1,6 katı ek kaynak ister ve en kötü anda kapasitenin iki katını gerektirir.
+- **Alınan önlemler:** Aylık 20 $ bütçe ve e-posta uyarısı (%50 / %80 gerçekleşen, %100 tahmini), Free tier AKS, sabit 2 küçük düğüm, kalıcı diski olmayan Prometheus, kullanılmadığında `az aks stop` (ölçüm gecesi uygulandı), teslimden sonra `./scripts/99-sil.sh` ile tüm kaynakların silinmesi.
 
 ## 9. Güvenlik
 
@@ -205,12 +239,27 @@ Aşağıdaki karşılaştırma tasarımdan çıkan beklentilerdir. Ölçümden s
 - **Tedarik zinciri:** İmajlar commit SHA'sıyla etiketleniyor (değişmez etiket, `latest` kullanılmıyor). Araç ve chart sürümleri sabitlenmiş.
 - **Bakımı süren bileşenler:** Emekliye ayrılan ingress-nginx yerine Traefik kullanıldı.
 
-## 10. Sınırlılıklar ve geliştirme fikirleri
+## 10. Karşılaşılan sorunlar, sınırlılıklar ve geliştirme fikirleri
 
-- **HTTPS yok:** Alan adı olmadığı için uygulama genel IP üzerinden HTTP ile sunuluyor. Gerçek ortamda alan adı + Traefik'in Let's Encrypt entegrasyonu ile TLS eklenmeli.
+### 10.1 Karşılaşılan sorunlar ve çözümleri
+
+| Sorun | Çözüm |
+|---|---|
+| Öğrenci aboneliği yalnızca 5 bölgeye izin veriyor (`spaincentral`, `denmarkeast`, `austriaeast`, `belgiumcentral`, `swedencentral`). İlk seçilen `westeurope` reddedilecekti. | Bölge kısıtı Azure Policy'den sorgulandı (`az policy assignment list`), `swedencentral` seçildi. |
+| Öğrenci aboneliğinde bölge başına 4 vCPU kotası var. | 2 × `Standard_B2als_v2` (2 vCPU) ile kotaya tam sığıldı. Bileşenlerin CPU istekleri küçük tutuldu. |
+| Yaygın giriş denetleyicisi ingress-nginx Mart 2026'da emekliye ayrıldı [1]. | Argo Rollouts'un doğrudan desteklediği Traefik v3 kullanıldı. |
+| Hatalı sürüm yalnızca bir ortam değişkenini değiştirdiği için imaj etiketi (ve `X-App-Version` başlığı) aynı kaldı. Analiz aracı eski ve yeni sürümü ayırt edemedi. | Sürümler, yanıt veren pod'un ReplicaSet hash'ine göre ayrılacak şekilde araç düzeltildi (Argo Rollouts da sürümleri bu hash ile ayırır). |
+| CI hattı, ACR şifreleri tanımlanmadan çalışırsa başarısız olacaktı. | İş akışı dosyası `[skip ci]` ile eklendi, ilk çalıştırma secret'lar kaydedildikten sonra elle başlatıldı. |
+
+### 10.2 Sınırlılıklar
+
+- **Ağ kaynaklı zaman aşımları:** Ölçümlerin tamamında, dağıtımdan bağımsız olarak %0,04–0,17 oranında 5 sn'lik bağlantı zaman aşımı görüldü (7.3). Olası nedenler: tek kopya Traefik, `externalTrafficPolicy: Local` ile Load Balancer sağlık denetimleri ve her istekte yeni TCP bağlantısı açan istemci. Kök nedeni ayırmak için istemci kümenin içinden de çalıştırılarak ölçüm tekrarlanmalı.
 - **Tek Traefik kopyası:** 4 vCPU kotası nedeniyle giriş denetleyicisi tek pod. Çökerse tüm trafik durur. Üretimde en az 2 kopya ve PodDisruptionBudget gerekir.
-- **Prometheus kalıcı değil:** Pod yeniden başlarsa metrik geçmişi sıfırlanır. Bu, analiz için yeterli ama uzun dönem izleme için uygun değil.
-- **Trafik olmadan analiz:** Yeni sürüm hiç trafik almazsa analiz sonucu boş olur ve "başarılı" sayılır. Canlı ortamda düşük trafikli saatler için sentetik trafik veya en az örnek sayısı koşulu eklenmeli.
+- **HTTPS yok:** Alan adı olmadığı için uygulama genel IP üzerinden HTTP ile sunuluyor. Gerçek ortamda alan adı + Traefik'in Let's Encrypt entegrasyonu ile TLS eklenmeli.
+- **Argo CD yoklama gecikmesi:** Argo CD Git'i 60 sn'de bir kontrol ediyor. Ölçümde bir ortam değişikliği diğerinden ~60 sn sonra aldı. GitHub webhook'u ile bu gecikme sıfıra yakın indirilebilir (Argo CD sunucusunun dışarı açılmasını gerektirir).
+- **Prometheus kalıcı değil:** Pod yeniden başlarsa metrik geçmişi sıfırlanır. Analiz için yeterli, uzun dönem izleme için uygun değil.
+- **Trafik olmadan analiz:** Yeni sürüm hiç trafik almazsa analiz sonucu boş olur ve "başarılı" sayılır. Düşük trafikli saatler için en az örnek sayısı koşulu eklenmeli.
+- **Ölçüm tekrarı:** Her senaryo bir kez ölçüldü. İstatistiksel güven için her senaryo birkaç kez tekrarlanmalı.
 - **Tek bölge, tek küme:** Bölge çapında bir arızaya karşı koruma yok.
 
 ## 11. Kaynakların silinmesi
@@ -231,15 +280,16 @@ deploy/argocd/          Argo CD Application tanımları
 platform/               Traefik ve Prometheus Helm değerleri
 scripts/                Kurulum, demo, ölçüm ve silme betikleri
 tools/                  Yük üretici, pod örnekleyici, analiz ve karşılaştırma araçları
-docs/                   Mimari diyagram, ölçüm rehberi, sonuçlar
+docs/                   Mimari diyagram, ölçüm rehberi, sonuçlar, konsol çıktıları
 results/                Ham ölçüm verileri (CSV)
 .github/workflows/      CI/CD hattı
 ```
 
 ## Ekler
 
-**Ek A – Bulut konsolu ekran görüntüleri** ⏳
-AKS kümesi ve düğüm havuzu · ACR'de etiketlenmiş imajlar · Load Balancer ve genel IP · Argo CD uygulamaları (Synced/Healthy) · Argo Rollouts panelinde canary adımları ve iptal edilmiş (aborted) bir rollout · Bütçe uyarısı · Silme sonrası kaynak grubu listesi
+**Ek A – Bulut konsolu kanıtları**
+- Komut çıktıları (kaynak grubu, AKS, düğüm havuzu, ACR imaj etiketleri, en az yetkili ACR token'ı, bütçe, Argo CD uygulamaları, rollout geçmişi, başarısız AnalysisRun'lar, Pod Security etiketleri): [`docs/konsol-ciktilari.md`](docs/konsol-ciktilari.md)
+- ⏳ Ekran görüntüleri: `docs/ekran/` (Azure Portal: kaynak grubu, AKS genel bakış, ACR depoları, bütçe, maliyet analizi, silme sonrası kaynak grupları)
 
 **Ek B – Harcama özeti** ⏳
 Cost Management > Cost analysis, servis bazında gruplanmış toplam harcama.
