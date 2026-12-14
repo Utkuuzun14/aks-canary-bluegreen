@@ -1,1 +1,1 @@
-İlk sürüm: ürün listeleme servisi.
+Sürüm 2: ürün listesi önbellek başlığıyla döner
