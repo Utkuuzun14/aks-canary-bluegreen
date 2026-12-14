@@ -1,7 +1,7 @@
 # GitOps: Argo CD bu depodaki deploy/canary ve deploy/bluegreen klasörlerini izler.
 # Git'te bir değişiklik olduğunda (ör. CI'ın güncellediği imaj etiketi) kümeyi Git'e
 # eşitler; Argo Rollouts da yeni sürümü seçilen stratejiyle yayına alır.
-# __REPO_URL__ değerini scripts/init-repo.sh doldurur.
+# https://github.com/Utkuuzun14/aks-canary-bluegreen.git değerini scripts/init-repo.sh doldurur.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -10,7 +10,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: __REPO_URL__
+    repoURL: https://github.com/Utkuuzun14/aks-canary-bluegreen.git
     targetRevision: main
     path: deploy/canary
   destination:
@@ -42,7 +42,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: __REPO_URL__
+    repoURL: https://github.com/Utkuuzun14/aks-canary-bluegreen.git
     targetRevision: main
     path: deploy/bluegreen
   destination:

@@ -13,5 +13,5 @@ resources:
 # CI her başarılı derlemede newTag'i günceller (canary ile aynı imaj).
 images:
   - name: demo-api
-    newName: __ACR_LOGIN_SERVER__/demo-api
+    newName: proje9acr231118062.azurecr.io/demo-api
     newTag: "latest"

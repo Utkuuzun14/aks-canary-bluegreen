@@ -14,5 +14,5 @@ resources:
 # Argo CD bu değişikliği görür ve yeni sürümün canary dağıtımını başlatır.
 images:
   - name: demo-api
-    newName: __ACR_LOGIN_SERVER__/demo-api
+    newName: proje9acr231118062.azurecr.io/demo-api
     newTag: "latest"
