@@ -1,0 +1,97 @@
+# CANARY stratejisi: yeni sürüme trafik %10 -> %50 -> %100 adımlarıyla kaydırılır.
+# Her adımda arka planda çalışan analiz (analysis.yaml) yeni sürümün hata oranını ve
+# p95 gecikmesini Prometheus'tan okur; eşik aşılırsa rollout iptal edilir (abort) ve
+# trafiğin tamamı otomatik olarak eski (stable) sürüme döner.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: demo-api
+spec:
+  replicas: 4
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: demo-api
+  template:
+    metadata:
+      labels:
+        app: demo-api
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /metrics
+    spec:
+      terminationGracePeriodSeconds: 40
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: demo-api
+          image: demo-api # gerçek adres ve etiket kustomization.yaml'daki images ile gelir
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: BASE_PATH
+              value: /canary
+            - name: ERROR_RATE
+              value: "0" # hatalı sürüm demosu: "0.3" (isteklerin %30'u 500 döner)
+            - name: EXTRA_LATENCY_MS
+              value: "0" # yavaş sürüm demosu: "800"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          lifecycle:
+            # Pod kapanırken önce endpoint listesinden çıkması için kısa bekleme:
+            # Traefik yeni istek göndermeyi bırakır, açık istekler tamamlanır (kayıpsız geçiş).
+            preStop:
+              exec:
+                command: ["sleep", "10"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+  strategy:
+    canary:
+      stableService: demo-api-stable
+      canaryService: demo-api-canary
+      trafficRouting:
+        traefik:
+          weightedTraefikServiceName: demo-api
+      abortScaleDownDelaySeconds: 30
+      analysis:
+        templates:
+          - templateName: canary-health
+        startingStep: 1 # %10 trafik verildikten sonra başlar, rollout boyunca sürer
+        args:
+          - name: canary-hash
+            valueFrom:
+              podTemplateHashValue: Latest
+      steps:
+        - setWeight: 10
+        - pause: { duration: 2m }
+        - setWeight: 50
+        - pause: { duration: 2m }
+        - setWeight: 100
+        - pause: { duration: 1m }

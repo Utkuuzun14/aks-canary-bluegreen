@@ -1,0 +1,29 @@
+# Trafik bölme: Traefik, gelen istekleri iki servis arasında ağırlıklı dağıtır.
+# Ağırlıkları (weight) Argo Rollouts yönetir; buraya elle weight YAZILMAZ.
+apiVersion: traefik.io/v1alpha1
+kind: TraefikService
+metadata:
+  name: demo-api
+spec:
+  weighted:
+    services:
+      - name: demo-api-stable
+        port: 80
+      - name: demo-api-canary
+        port: 80
+---
+# Azure Load Balancer'ın genel IP'sine gelen /canary isteklerini yukarıdaki
+# ağırlıklı servise yönlendirir.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: demo-api
+spec:
+  entryPoints:
+    - web
+  routes:
+    - kind: Rule
+      match: PathPrefix(`/canary`)
+      services:
+        - name: demo-api
+          kind: TraefikService

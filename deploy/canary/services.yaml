@@ -1,0 +1,25 @@
+# Argo Rollouts bu iki servisin seçicisine (selector) pod-template-hash ekleyerek
+# birini eski sürüme (stable), diğerini yeni sürüme (canary) bağlar.
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-api-stable
+spec:
+  selector:
+    app: demo-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: demo-api-canary
+spec:
+  selector:
+    app: demo-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

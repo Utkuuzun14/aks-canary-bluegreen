@@ -1,0 +1,41 @@
+# Canary sağlık analizi: YALNIZCA yeni sürümün pod'larına bakar
+# (rollouts_pod_template_hash etiketi Prometheus'a pod etiketinden gelir).
+#   - Hata oranı  (5xx / tüm istekler) <= %5
+#   - p95 gecikme <= 0.5 saniye
+# 30 saniyede bir ölçülür; 2. başarısız ölçümde (failureLimit: 1) rollout iptal edilir.
+# Yeni sürüm henüz hiç trafik almadıysa sonuç boş/NaN olur ve o ölçüm başarılı sayılır.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: canary-health
+spec:
+  args:
+    - name: canary-hash
+  metrics:
+    - name: error-rate
+      initialDelay: 30s
+      interval: 30s
+      failureLimit: 1
+      successCondition: len(result) == 0 || isNaN(result[0]) || result[0] <= 0.05
+      provider:
+        prometheus:
+          address: http://prometheus-server.monitoring.svc.cluster.local
+          query: |
+            (
+              sum(rate(http_requests_total{namespace="demo-canary",rollouts_pod_template_hash="{{args.canary-hash}}",status=~"5.."}[1m]))
+              or vector(0)
+            )
+            /
+            sum(rate(http_requests_total{namespace="demo-canary",rollouts_pod_template_hash="{{args.canary-hash}}"}[1m]))
+    - name: p95-latency
+      initialDelay: 30s
+      interval: 30s
+      failureLimit: 1
+      successCondition: len(result) == 0 || isNaN(result[0]) || result[0] <= 0.5
+      provider:
+        prometheus:
+          address: http://prometheus-server.monitoring.svc.cluster.local
+          query: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{namespace="demo-canary",rollouts_pod_template_hash="{{args.canary-hash}}"}[1m]))
+            )
