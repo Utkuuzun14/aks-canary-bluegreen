@@ -1,0 +1,46 @@
+flowchart LR
+    dev([Geliştirici]) -- "1. git push" --> gh
+
+    subgraph GitHub
+        gh[(GitHub deposu<br/>app/ + deploy/)]
+        ga["GitHub Actions<br/>test → derle → it"]
+    end
+
+    gh -- "2. tetikler" --> ga
+    ga -- "3. imaj :sha" --> acr[(Azure Container<br/>Registry)]
+    ga -- "4. kustomization<br/>newTag güncelle" --> gh
+
+    subgraph Azure["Azure (rg-proje9)"]
+        acr
+        lb["Azure Load Balancer<br/>genel IP"]
+        subgraph AKS["AKS kümesi (2 × B2als_v2)"]
+            argocd["Argo CD<br/>(GitOps)"]
+            rollouts["Argo Rollouts<br/>controller"]
+            traefik["Traefik v3<br/>IngressRoute"]
+            prom[("Prometheus")]
+            subgraph ns1["demo-canary"]
+                stable["stable pod'lar<br/>(eski sürüm)"]
+                canary["canary pod'lar<br/>(yeni sürüm)"]
+            end
+            subgraph ns2["demo-bluegreen"]
+                blue["blue = active"]
+                green["green = preview"]
+                smoke["smoke-test Job"]
+            end
+        end
+    end
+
+    argocd -- "5. Git'i izler (60 sn)" --> gh
+    argocd -- "6. Rollout'u günceller" --> rollouts
+    rollouts -- "7. trafik ağırlığı<br/>%10 → %50 → %100" --> traefik
+    rollouts -- "servis seçicisini<br/>blue ↔ green çevirir" --> ns2
+    acr -. "imaj çekme<br/>(yönetilen kimlik)" .-> AKS
+
+    user([Kullanıcılar /<br/>yük testi]) -- HTTP --> lb --> traefik
+    traefik -- "/canary" --> stable & canary
+    traefik -- "/bluegreen" --> blue
+    smoke -- "duman testi" --> green
+
+    stable & canary & blue & green -. "/metrics" .-> prom
+    prom -- "8. hata oranı, p95<br/>(AnalysisRun)" --> rollouts
+    rollouts -- "eşik aşılırsa<br/>9. otomatik rollback" --> stable
