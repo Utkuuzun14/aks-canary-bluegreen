@@ -15,4 +15,4 @@ resources:
 images:
   - name: demo-api
     newName: proje9acr231118062.azurecr.io/demo-api
-    newTag: "ca303b3"
+    newTag: "198863b"
