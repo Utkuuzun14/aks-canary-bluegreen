@@ -110,7 +110,7 @@ green (yeni) tam kapasiteyle ayağa kalkar ──► prePromotionAnalysis: duman
 
 **Gereksinimler:** Azure for Students aboneliği, GitHub hesabı. Komutlar **Azure Cloud Shell**'de (Bash) çalıştırıldı: `az`, `kubectl`, `helm`, `git`, `gh` ve `python3` orada hazır kurulu.
 
-> ⚠️ Öğrenci aboneliğinde bölge başına **4 vCPU** kotası ve izin verilen bölge kısıtı var. Bu projede `swedencentral` bölgesinde 2 × `Standard_B2als_v2` (toplam 4 vCPU) kullanıldı. İzin verilen bölgeler: `az policy assignment list --query "[].parameters.listOfAllowedLocations.value" -o tsv`
+> ⚠️ Öğrenci aboneliğinde bölge başına **4 vCPU** kotası ve izin verilen bölge kısıtı var. Bu projede `swedencentral` bölgesinde 2 × `Standard_B2als_v2` (toplam 4 vCPU) kullanıldı. 15 Aralık'ta bölgede bu tipte kapasite kalmadığı için düğüm havuzu 2 × `Standard_B2s_v2` (32 GB disk) ile değiştirildi (bkz. 10.1). Kapasite hatası alınırsa `config.env` içindeki `NODE_SIZE` değiştirilmeli. İzin verilen bölgeler: `az policy assignment list --query "[].parameters.listOfAllowedLocations.value" -o tsv`
 
 ```bash
 git clone https://github.com/<kullanici>/aks-canary-bluegreen.git && cd aks-canary-bluegreen
@@ -230,11 +230,13 @@ Fiyatlar Azure Retail Prices API'sinden (`prices.azure.com`) İsveç Orta bölge
 | GitHub Actions (genel depo) | – | ücretsiz | 0,000 $ |
 | **Toplam (Load Balancer hariç)** | | | **≈ 0,154 $/saat ≈ 3,7 $/gün** |
 
+**15 Aralık sonrası (yeni düğüm havuzu):** VM `Standard_B2s_v2` 2 × 0,0864 $/saat = 0,173 $, işletim diski Premium SSD P4 (32 GB) 2 × 5,81 $/ay = 0,016 $/saat. Diğer kalemler aynı. **Toplam ≈ 0,206 $/saat ≈ 4,9 $/gün.** Fiyatlar aynı API'den 15 Aralık'ta alındı. Küçük disk, 8.2'deki disk önerisinin uygulanmış hâli: disk kalemi 0,059 $'dan 0,016 $'a indi. Intel tabanlı B2s_v2 ise AMD tabanlı B2als_v2'den 2,2 kat pahalı (ikisi de 2 vCPU, bellek 4 GB yerine 8 GB). Ölçümlerin tamamı 14 Aralık'ta eski havuzda (B2als_v2) yapıldı.
+
 ⏳ **Gerçekleşen harcama:** Azure Portal > Cost Management > Cost analysis ekran görüntüsü (Ek B). Azure maliyet verisi 24 saate kadar gecikmeli işlendiği için teslimden önce eklenecek.
 
 ### 8.2 Değerlendirme
 
-- **Disk maliyeti beklenmedik derecede yüksek.** AKS varsayılan olarak her düğüme 128 GB Premium SSD veriyor. Bu, VM ücretinin yaklaşık %76'sı kadar tutuyor. Bir sonraki kurulumda `--node-osdisk-size 32 --node-osdisk-type Managed` veya Standard SSD ile bu kalem büyük ölçüde düşürülebilir.
+- **Disk maliyeti beklenmedik derecede yüksek.** AKS varsayılan olarak her düğüme 128 GB Premium SSD veriyor. Bu, VM ücretinin yaklaşık %76'sı kadar tutuyor. Bir sonraki kurulumda `--node-osdisk-size 32 --node-osdisk-type Managed` veya Standard SSD ile bu kalem büyük ölçüde düşürülebilir. Bu öneri 15 Aralık'taki havuz değişikliğinde uygulandı (8.1); kurulum betiği artık varsayılan olarak 32 GB disk kullanıyor.
 - **Stratejinin maliyete etkisi:** Bu kümede düğüm sayısı sabit, bu yüzden blue-green'in ek pod'ları faturayı doğrudan artırmadı, boş kapasiteyi kullandı. Otomatik ölçeklenen bir kümede ise ek pod-dakika, ek düğüm saatine dönüşür. Ölçülen değerlerle blue-green her sürümde canary'nin ~1,6 katı ek kaynak ister ve en kötü anda kapasitenin iki katını gerektirir.
 - **Alınan önlemler:** Aylık 20 $ bütçe ve e-posta uyarısı (%50 / %80 gerçekleşen, %100 tahmini), Free tier AKS, sabit 2 küçük düğüm, kalıcı diski olmayan Prometheus, kullanılmadığında `az aks stop` (ölçüm gecesi uygulandı), teslimden sonra `./scripts/99-sil.sh` ile tüm kaynakların silinmesi.
 
@@ -257,6 +259,7 @@ Fiyatlar Azure Retail Prices API'sinden (`prices.azure.com`) İsveç Orta bölge
 | Öğrenci aboneliğinde bölge başına 4 vCPU kotası var. | 2 × `Standard_B2als_v2` (2 vCPU) ile kotaya tam sığıldı. Bileşenlerin CPU istekleri küçük tutuldu. |
 | Yaygın giriş denetleyicisi ingress-nginx Mart 2026'da emekliye ayrıldı [1]. | Argo Rollouts'un doğrudan desteklediği Traefik v3 kullanıldı. |
 | Hatalı sürüm yalnızca bir ortam değişkenini değiştirdiği için imaj etiketi (ve `X-App-Version` başlığı) aynı kaldı. Analiz aracı eski ve yeni sürümü ayırt edemedi. | Sürümler, yanıt veren pod'un ReplicaSet hash'ine göre ayrılacak şekilde araç düzeltildi (Argo Rollouts da sürümleri bu hash ile ayırır). |
+| 15 Aralık'ta durdurulan küme `az aks start` ile açılırken `AllocationFailed` hatası verdi: `swedencentral` bölgesinde `Standard_B2als_v2` kapasitesi kalmamıştı. Küme `provisioningState: Failed` durumunda kaldı. | Kümeyi silmeden düğüm havuzu değiştirildi: `Standard_B2s_v2` tipinde, 32 GB diskli yeni bir sistem havuzu (`pool2`) eklendi, eski havuz silindi, yeni havuz 2 düğüme ölçeklendi. Argo CD uygulamaları kendiliğinden yeniden kurdu; GitOps sayesinde elle hiçbir manifest uygulanmadı. Not: durdurulan kümede düğüm kapasitesi ayrılmış olarak tutulmuyor, `stop/start` kapasite garantisi vermiyor. |
 | CI hattı, ACR şifreleri tanımlanmadan çalışırsa başarısız olacaktı. | İş akışı dosyası `[skip ci]` ile eklendi, ilk çalıştırma secret'lar kaydedildikten sonra elle başlatıldı. |
 
 ### 10.2 Sınırlılıklar

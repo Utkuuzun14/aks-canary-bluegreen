@@ -56,6 +56,7 @@ az aks create \
   --tier free \
   --node-count "$NODE_COUNT" \
   --node-vm-size "$NODE_SIZE" \
+  --node-osdisk-size "${NODE_DISK_GB:-32}" \
   --attach-acr "$ACR_NAME" \
   --generate-ssh-keys \
   -o none
