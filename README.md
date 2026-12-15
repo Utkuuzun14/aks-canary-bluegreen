@@ -232,7 +232,7 @@ Fiyatlar Azure Retail Prices API'sinden (`prices.azure.com`) İsveç Orta bölge
 
 **15 Aralık sonrası (yeni düğüm havuzu):** VM `Standard_B2s_v2` 2 × 0,0864 $/saat = 0,173 $, işletim diski Premium SSD P4 (32 GB) 2 × 5,81 $/ay = 0,016 $/saat. Diğer kalemler aynı. **Toplam ≈ 0,206 $/saat ≈ 4,9 $/gün.** Fiyatlar aynı API'den 15 Aralık'ta alındı. Küçük disk, 8.2'deki disk önerisinin uygulanmış hâli: disk kalemi 0,059 $'dan 0,016 $'a indi. Intel tabanlı B2s_v2 ise AMD tabanlı B2als_v2'den 2,2 kat pahalı (ikisi de 2 vCPU, bellek 4 GB yerine 8 GB). Ölçümlerin tamamı 14 Aralık'ta eski havuzda (B2als_v2) yapıldı.
 
-⏳ **Gerçekleşen harcama:** Azure Portal > Cost Management > Cost analysis ekran görüntüsü (Ek B). Azure maliyet verisi 24 saate kadar gecikmeli işlendiği için teslimden önce eklenecek.
+**Gerçekleşen harcama (15 Aralık 2026, 19:46 TSİ itibarıyla):** **≈ 0,31 $**. Kalemlerin dökümü Ek B'de. Cost Management verisi 24 saate kadar gecikmeli işlendiği için son saatlerin kullanımı bu tutara henüz yansımamış olabilir; teslimde güncel tutar tekrar sorgulanacak.
 
 ### 8.2 Değerlendirme
 
@@ -301,10 +301,37 @@ pyproject.toml          Ruff ve pytest ayarları
 
 **Ek A – Bulut konsolu kanıtları**
 - Komut çıktıları (kaynak grubu, AKS, düğüm havuzu, ACR imaj etiketleri, en az yetkili ACR token'ı, bütçe, Argo CD uygulamaları, rollout geçmişi, başarısız AnalysisRun'lar, Pod Security etiketleri): [`docs/konsol-ciktilari.md`](docs/konsol-ciktilari.md)
-- ⏳ Ekran görüntüleri: `docs/ekran/` (Azure Portal: kaynak grubu, AKS genel bakış, ACR depoları, bütçe, maliyet analizi, silme sonrası kaynak grupları)
+- Azure Portal ekran görüntüleri (15 Aralık 2026; hesap adı bulanıklaştırıldı):
 
-**Ek B – Harcama özeti** ⏳
-Cost Management > Cost analysis, servis bazında gruplanmış toplam harcama.
+| Kaynak grubu `rg-proje9` (AKS + ACR) | AKS düğüm havuzu (`pool2`, 2 düğüm, çalışıyor) | ACR depoları (`demo-api`) |
+|---|---|---|
+| ![Kaynak grubu](docs/ekran/01-kaynak-grubu.png) | ![AKS düğüm havuzu](docs/ekran/02-aks-dugum-havuzu.png) | ![ACR depoları](docs/ekran/03-acr-depolar.png) |
+
+- ⏳ Silme sonrası kaynak gruplarının ekran görüntüsü (teslimden önce eklenecek).
+
+**Ek B – Harcama özeti**
+
+Azure Cost Management Query API ile alındı (`ActualCost`, ay başından bugüne, servise göre gruplu; 15 Aralık 2026, 19:46 TSİ):
+
+```bash
+az rest --method post \
+  --url "https://management.azure.com/subscriptions/$S/providers/Microsoft.CostManagement/query?api-version=2023-11-01" \
+  --body '{"type":"ActualCost","timeframe":"MonthToDate","dataset":{"granularity":"None",
+           "aggregation":{"c":{"name":"Cost","function":"Sum"}},
+           "grouping":[{"type":"Dimension","name":"ServiceName"}]}}'
+```
+
+| Servis | Harcama (USD) |
+|---|---|
+| Virtual Network (genel IP adresleri) | 0,137 |
+| Container Registry | 0,095 |
+| Virtual Machines | 0,047 |
+| Storage (düğüm diskleri) | 0,035 |
+| Bandwidth | 0,001 |
+| Load Balancer | 0,000 |
+| **Toplam** | **≈ 0,31** |
+
+Not: Kümenin ilk açılışından (14 Aralık) bu yana geçen süreye göre VM kalemi düşük görünüyor. Bunun nedeni Cost Management verisinin gecikmeli işlenmesi ve kümenin geceyi durdurulmuş geçirmesi. Aylık 20 $ bütçenin yaklaşık %1,6'sı kullanıldı.
 
 ## Kaynaklar
 
