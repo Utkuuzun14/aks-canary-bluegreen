@@ -207,3 +207,13 @@ NAME             STATUS   AGE   LABELS
 demo-canary      Active   24m   kubernetes.io/metadata.name=demo-canary,pod-security.kubernetes.io/enforce=restricted
 demo-bluegreen   Active   24m   kubernetes.io/metadata.name=demo-bluegreen,pod-security.kubernetes.io/enforce=restricted
 ```
+
+## Silme (18 Aralık 2026, 16:47 TSİ)
+
+### ./scripts/99-sil.sh
+
+```
+'rg-proje9' kaynak grubu ve içindeki HER ŞEY silinecek. Emin misiniz? (evet/hayir) evet
+Kalan kaynak grupları (proje9 / MC_ ile başlayan bir şey kalmamalı):
+NetworkWatcherRG
+```

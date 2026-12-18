@@ -9,7 +9,7 @@ Bir REST API'nin yeni sürümleri, Azure Kubernetes Service (AKS) üzerinde **ke
 | | Bağlantı |
 |---|---|
 | Demo videosu | ⏳ *video yüklendikten sonra eklenecek* |
-| Canlı adres (değerlendirme haftasında açık tutulursa) | `http://4.225.41.192/canary/` · `http://4.225.41.192/bluegreen/` |
+| Canlı adres | Kapalı. Demo videosu çekildikten sonra maliyet nedeniyle tüm kaynaklar 18 Aralık 2026'da silindi (bkz. 11). Canlı link hocanın yönergesinde isteğe bağlı. |
 
 > **Sonuç özeti** (AKS üzerinde ölçüldü, 14 Aralık 2026)
 > - **Kesintisiz dağıtım:** Sağlıklı sürüm geçişlerinde iki stratejide de **0 adet 5xx**. Görülen %0,13–0,17'lik bağlantı zaman aşımı, sürüm değiştirilmeyen **taban ölçümünde de** aynı oranda var. Yani dağıtıma bağlı kayıp sıfır.
@@ -279,7 +279,18 @@ Fiyatlar Azure Retail Prices API'sinden (`prices.azure.com`) İsveç Orta bölge
 ./scripts/99-sil.sh     # kaynak grubu (AKS, düğümler, LB, IP, ACR) ve bütçe silinir
 ```
 
-⏳ Silme sonrası `az group list` çıktısının ekran görüntüsü (Ek A).
+Demo videosu çekildikten sonra, **18 Aralık 2026, 16:47 TSİ**'de Azure Cloud Shell'de çalıştırıldı. Çıktı:
+
+```
+$ ./scripts/99-sil.sh
+'rg-proje9' kaynak grubu ve içindeki HER ŞEY silinecek. Emin misiniz? (evet/hayir) evet
+Kalan kaynak grupları (proje9 / MC_ ile başlayan bir şey kalmamalı):
+NetworkWatcherRG
+```
+
+`rg-proje9` (AKS, ACR, düğümler, Load Balancer, genel IP'ler, diskler) ve AKS'in otomatik oluşturduğu `MC_` grubu silindi, bütçe kaydı kaldırıldı. Geriye yalnızca Azure'un sanal ağ oluşturulunca kendiliğinden açtığı, içinde ücretli kaynak bulunmayan `NetworkWatcherRG` kaldı.
+
+Silmeden sonra GitHub Actions'taki ACR token'ı geçersiz kaldı. `app/` altında yeni bir değişiklik yapılırsa `ci-cd` hattının imaj gönderme adımı hata verir. Sistemi yeniden kurmak için 4. bölümdeki adımlar baştan uygulanmalı.
 
 ## 12. Depo yapısı
 
@@ -307,7 +318,7 @@ pyproject.toml          Ruff ve pytest ayarları
 |---|---|---|
 | ![Kaynak grubu](docs/ekran/01-kaynak-grubu.png) | ![AKS düğüm havuzu](docs/ekran/02-aks-dugum-havuzu.png) | ![ACR depoları](docs/ekran/03-acr-depolar.png) |
 
-- ⏳ Silme sonrası kaynak gruplarının ekran görüntüsü (teslimden önce eklenecek).
+- Silme sonrası kalan kaynak grupları: 11. bölümdeki komut çıktısı (`rg-proje9` ve `MC_` grubu yok).
 
 **Ek B – Harcama özeti**
 
