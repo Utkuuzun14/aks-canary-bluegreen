@@ -232,7 +232,9 @@ Fiyatlar Azure Retail Prices API'sinden (`prices.azure.com`) İsveç Orta bölge
 
 **15 Aralık sonrası (yeni düğüm havuzu):** VM `Standard_B2s_v2` 2 × 0,0864 $/saat = 0,173 $, işletim diski Premium SSD P4 (32 GB) 2 × 5,81 $/ay = 0,016 $/saat. Diğer kalemler aynı. **Toplam ≈ 0,206 $/saat ≈ 4,9 $/gün.** Fiyatlar aynı API'den 15 Aralık'ta alındı. Küçük disk, 8.2'deki disk önerisinin uygulanmış hâli: disk kalemi 0,059 $'dan 0,016 $'a indi. Intel tabanlı B2s_v2 ise AMD tabanlı B2als_v2'den 2,2 kat pahalı (ikisi de 2 vCPU, bellek 4 GB yerine 8 GB). Ölçümlerin tamamı 14 Aralık'ta eski havuzda (B2als_v2) yapıldı.
 
-**Gerçekleşen harcama (15 Aralık 2026, 19:46 TSİ itibarıyla):** **≈ 0,31 $**. Kalemlerin dökümü Ek B'de. Cost Management verisi 24 saate kadar gecikmeli işlendiği için son saatlerin kullanımı bu tutara henüz yansımamış olabilir; teslimde güncel tutar tekrar sorgulanacak.
+**Gerçekleşen harcama (15 Aralık 2026, 19:46 TSİ itibarıyla):** **≈ 0,31 $**. Kalemlerin dökümü Ek B'de. Cost Management verisi 24 saate kadar gecikmeli işlendiği için son saatlerin kullanımı bu tutara henüz yansımamış olabilir.
+
+**Toplam harcama (tahmini): ≈ 15–17 $.** Küme 15 Aralık 19:46'dan 18 Aralık 16:47'deki silmeye kadar yaklaşık 69 saat açık kaldı (video hazırlığı ve çekimi). 69 saat × 0,206 $/saat ≈ 14,2 $. Buna 15 Aralık'taki 0,31 $ ve o tarihte gecikmeli işlendiği için tutara yansımamış 14–15 Aralık kullanımı (≈ 1–2 $) eklenince toplam 15–17 $ civarında. Silmeden sonra Cost Management Query API'si art arda `429 Too Many Requests` döndürdüğü için kesin tutar sorgulanamadı. Harcama aylık 20 $ bütçenin altında kaldı ve öğrenci kredisinden düşüldü.
 
 ### 8.2 Değerlendirme
 
