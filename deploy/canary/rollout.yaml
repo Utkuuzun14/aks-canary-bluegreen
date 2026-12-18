@@ -37,7 +37,7 @@ spec:
             - name: BASE_PATH
               value: /canary
             - name: ERROR_RATE
-              value: "0.3" # hatalı sürüm demosu: "0.3" (isteklerin %30'u 500 döner)
+              value: "0" # hatalı sürüm demosu: "0.3" (isteklerin %30'u 500 döner)
             - name: EXTRA_LATENCY_MS
               value: "0" # yavaş sürüm demosu: "800"
             - name: POD_NAME
