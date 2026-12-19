@@ -8,6 +8,7 @@ Bir REST API'nin yeni sürümleri, Azure Kubernetes Service (AKS) üzerinde **ke
 
 | | Bağlantı |
 |---|---|
+| GitHub deposu | **[github.com/Utkuuzun14/aks-canary-bluegreen](https://github.com/Utkuuzun14/aks-canary-bluegreen)** |
 | Demo videosu | **[youtu.be/wJYQeebNmGg](https://youtu.be/wJYQeebNmGg)** (≈12 dk; yönergedeki 8–10 dk sınırının aşılması dersin öğretim üyesine sorulup onaylandı) |
 | Canlı adres | Kapalı. Demo videosu çekildikten sonra maliyet nedeniyle tüm kaynaklar 18 Aralık 2026'da silindi (bkz. 11). Canlı link hocanın yönergesinde isteğe bağlı. |
 
