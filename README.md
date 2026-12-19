@@ -8,7 +8,7 @@ Bir REST API'nin yeni sürümleri, Azure Kubernetes Service (AKS) üzerinde **ke
 
 | | Bağlantı |
 |---|---|
-| Demo videosu | ⏳ *video yüklendikten sonra eklenecek* |
+| Demo videosu | **[youtu.be/wJYQeebNmGg](https://youtu.be/wJYQeebNmGg)** (≈12 dk; yönergedeki 8–10 dk sınırının aşılması dersin öğretim üyesine sorulup onaylandı) |
 | Canlı adres | Kapalı. Demo videosu çekildikten sonra maliyet nedeniyle tüm kaynaklar 18 Aralık 2026'da silindi (bkz. 11). Canlı link hocanın yönergesinde isteğe bağlı. |
 
 > **Sonuç özeti** (AKS üzerinde ölçüldü, 14 Aralık 2026)
@@ -344,7 +344,7 @@ az rest --method post \
 | Load Balancer | 0,000 |
 | **Toplam** | **≈ 0,31** |
 
-Not: Kümenin ilk açılışından (14 Aralık) bu yana geçen süreye göre VM kalemi düşük görünüyor. Bunun nedeni Cost Management verisinin gecikmeli işlenmesi ve kümenin geceyi durdurulmuş geçirmesi. Aylık 20 $ bütçenin yaklaşık %1,6'sı kullanıldı.
+Not: Kümenin ilk açılışından (14 Aralık) bu yana geçen süreye göre VM kalemi düşük görünüyor. Bunun nedeni Cost Management verisinin gecikmeli işlenmesi ve kümenin geceyi durdurulmuş geçirmesi. Bu tablo 15 Aralık itibarıyla. Küme video çekimi için 18 Aralık'a kadar açık kaldı; toplam harcama tahmini ≈ 15–17 $ (hesabı 8. bölümde). Kaynaklar silindikten sonra API sorgu sınırı nedeniyle kesin toplam alınamadı. Harcama aylık 20 $ bütçenin altında kaldı.
 
 ## Kaynaklar
 
@@ -356,12 +356,12 @@ Not: Kümenin ilk açılışından (14 Aralık) bu yana geçen süreye göre VM 
 
 ## Yapay zekâ kullanım beyanı
 
-> ✏️ *Teslimden önce bu metni oku ve gerçekte olanla birebir örtüştüğünden emin ol.*
-
 Bu projede Anthropic'in **Claude** yapay zekâ asistanı kapsamlı biçimde kullanılmıştır:
 
 - **Kod ve yapılandırma:** Uygulama kodu (`app/`), testler, Dockerfile, Kubernetes ve Argo manifestleri (`deploy/`), Helm değerleri (`platform/`), GitHub Actions hattı, kurulum, demo ve ölçüm betikleri (`scripts/`) ile ölçüm araçları (`tools/`) Claude tarafından yazılmıştır.
 - **Kurulum ve ölçümler:** Azure kaynaklarının kurulumu, demo senaryolarının çalıştırılması ve ölçümler, benim Azure ve GitHub hesaplarımda, benim iznim ve gözetimimle Claude tarafından yürütülmüştür.
 - **Araştırma ve rapor:** Araç sürümlerinin güncelliği, ingress-nginx'in emekliye ayrılması ve Azure for Students kısıtları hakkında araştırma ile bu README'nin metni Claude tarafından hazırlanmıştır.
 
-Proje konusunun seçimi ve hesapların (Azure, GitHub) sağlanması, sonuçların incelenmesi ve demo videosundaki anlatım bana aittir. Sistemin nasıl çalıştığını, bileşenlerin neden seçildiğini ve kodun önemli kısımlarını inceledim ve açıklayabilirim.
+- **Video:** Demo videosunun senaryosu ve konuşma notları (`docs/VIDEO_SENARYOSU.md`) Claude tarafından hazırlanmıştır.
+
+Proje konusunun seçimi, hesapların (Azure, GitHub) sağlanması ve sonuçların incelenmesi bana aittir. Demo videosunu ben çektim ve kendi sesimle anlattım; videodaki sağlıklı ve hatalı sürüm commit'lerini GitHub üzerinden ben yaptım. Videonun kurgusunu da ben yaptım. Sistemin nasıl çalıştığını, bileşenlerin neden seçildiğini ve kodun önemli kısımlarını inceledim ve açıklayabilirim.
